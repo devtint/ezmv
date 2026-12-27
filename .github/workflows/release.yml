@@ -40,17 +40,22 @@ jobs:
             echo "::error::Tag v$tag does not match \$EzmvVersion = '$version' in ezmv.ps1"
             exit 1
           fi
-      # built and tested by the planner job in ci.yml, in this same run
+      # built and tested by the planner and window jobs in ci.yml, in this same run
       - name: Get the Rust planner
         uses: actions/download-artifact@v7
         with:
           name: ezmv-plan
           path: dist
+      - name: Get the ezmv window
+        uses: actions/download-artifact@v7
+        with:
+          name: ezmv-ui
+          path: dist
       - name: Build release files
         run: |
           cp ezmv.ps1 dist/
           cd dist
-          for f in ezmv.ps1 ezmv-plan.exe; do sha256sum "$f" > "$f.sha256"; done
+          for f in ezmv.ps1 ezmv-plan.exe ezmv-ui.exe; do sha256sum "$f" > "$f.sha256"; done
           cat ./*.sha256
       - name: Publish the release
         env:

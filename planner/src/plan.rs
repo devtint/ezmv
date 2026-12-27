@@ -53,6 +53,8 @@ pub struct Report {
     pub findings: Vec<Finding>,
     /// Missing when there is at least one blocker.
     pub plan: Option<Plan>,
+    /// An earlier run of ezmv.ps1 is not finished and can be continued.
+    pub unfinished: bool,
 }
 
 impl Report {
@@ -165,12 +167,14 @@ fn check_resume_file(file: &ResumeFile, report: &mut Report) {
     let flag = |name: &str| state[name].as_bool().unwrap_or(false);
     let phase = state["Phase"].as_i64().unwrap_or(0);
     if phase < 10 {
+        report.unfinished = true;
         let steps = if state["Mode"] == "FromFree" { 3 } else { 10 };
         report.block(format!(
             "An ezmv run is not finished (step {phase} of {steps} done). Do not delete any \
              drive. Start ezmv.ps1 again to finish it, then plan a new one."
         ));
     } else if flag("BitLockerSuspended") || flag("WinReDisabled") {
+        report.unfinished = true;
         report.block(
             "The last ezmv run still has to clean up (BitLocker or Windows Recovery). \
              Start ezmv.ps1 once to finish it.",
@@ -441,8 +445,8 @@ fn size_plan(
             if shrunk < min {
                 report.block(format!(
                     "{d}: can only shrink to {} GB, but it must shrink to {} GB to make room \
-                     for a temporary copy. Use --staging-path to keep the copy on another drive \
-                     instead, or free up space on {d}: (shrink-unlock.ps1 can help).",
+                     for a temporary copy. Keep the temporary copy on another drive instead \
+                     (--staging-path), or free up space on {d}: (shrink-unlock.ps1 can help).",
                     gb(min),
                     gb(shrunk)
                 ));
@@ -461,8 +465,9 @@ fn size_plan(
             )
         } else {
             format!(
-                "{d}: is too full for this method (the files must fit twice). Use \
-                 --staging-path to keep the copy on another drive, or free up space on {d}:."
+                "{d}: is too full for this method (the files must fit twice). Keep the \
+                 temporary copy on another drive instead (--staging-path), or free up space \
+                 on {d}:."
             )
         });
         return None;
@@ -623,4 +628,19 @@ fn check_staging(
     };
     report.block(problem);
     None
+}
+
+/// The ezmv.ps1 command that carries out this plan.
+pub fn ezmv_command(snapshot: &Snapshot, options: &Options, give_gb: i64) -> String {
+    let mut command = format!(
+        "powershell -ExecutionPolicy Bypass -File .\\ezmv.ps1 -Target {} -GiveGB {give_gb}",
+        snapshot.layout.target_letter
+    );
+    if let Some(s) = snapshot.details.as_ref().and_then(|d| d.staging.as_ref()) {
+        command.push_str(&format!(" -StagingPath \"{}\"", s.path));
+    }
+    if options.no_recovery_partition {
+        command.push_str(" -NoRecoveryPartition");
+    }
+    command
 }

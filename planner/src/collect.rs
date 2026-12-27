@@ -62,19 +62,33 @@ fn is_on_drive(path: &str, letter: &str) -> bool {
         .is_some_and(|p| p.eq_ignore_ascii_case(&format!("{letter}:")))
 }
 
-fn query<T: DeserializeOwned>(script: &str, vars: &[(&str, &str)]) -> Result<T, String> {
+/// Windows PowerShell 5.1 without a window or profile. The full path is used,
+/// so a program of the same name elsewhere is never started.
+pub fn powershell() -> Command {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     let exe = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    let output = Command::new(&exe)
+    let mut command = Command::new(exe);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
         .args(["-NoProfile", "-NonInteractive"])
-        .args(["-ExecutionPolicy", "RemoteSigned", "-Command", script])
         // When started from PowerShell 7 this points to modules that Windows
         // PowerShell cannot load.
-        .env_remove("PSModulePath")
+        .env_remove("PSModulePath");
+    command
+}
+
+fn query<T: DeserializeOwned>(script: &str, vars: &[(&str, &str)]) -> Result<T, String> {
+    let output = powershell()
+        .args(["-ExecutionPolicy", "RemoteSigned", "-Command", script])
         .env_remove("EZMV_STAGING")
         .envs(vars.iter().copied())
         .output()
-        .map_err(|e| format!("Could not start {}: {e}", exe.display()))?;
+        .map_err(|e| format!("Could not start Windows PowerShell: {e}"))?;
     parse_answer(&output.stdout).map_err(|e| {
         let stderr = String::from_utf8_lossy(&output.stderr);
         format!("{e}\n{}", stderr.trim()).trim_end().to_string()

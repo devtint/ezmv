@@ -38,6 +38,16 @@ step 9-10  | C: +10 GB    | D: (files)                            |   delete T:,
 
 `D:` keeps its drive letter, label, files, timestamps and permissions.
 
+## The easy way: `ezmv-ui.exe`
+
+1. Back up your files.
+2. Download `ezmv-ui.exe` from the [releases page](https://github.com/devtint/ezmv/releases) and double-click it.
+3. Choose how much to move, press **Start**, confirm.
+
+![The ezmv window](docs/ezmv-ui.png)
+
+It has `ezmv.ps1` built in and runs it with `-Yes`, with the same safety checks. If a move is interrupted, open the app again and press **Continue**. To roll back instead, run `ezmv.ps1` itself. Windows may show a SmartScreen warning because the program is not signed.
+
 ## Requirements
 
 - Windows 10 or 11, Windows PowerShell 5.1 (already installed)
@@ -46,7 +56,7 @@ step 9-10  | C: +10 GB    | D: (files)                            |   delete T:,
 - **The data drive must be less than about half full**, because its files have to fit on it twice for a moment. If it is fuller, use `-StagingPath` to keep the temporary copy on another NTFS drive (for example an external disk) instead
 - Administrator rights (ezmv asks Windows for them itself)
 
-## Usage
+## Usage of the script
 
 Download the script to the drive that will **grow** (not the data drive, which gets recreated):
 
@@ -160,11 +170,11 @@ Options: `-Drive C` to skip the drive question, `-Restore` to only turn the save
 
 Deleted restore points cannot be brought back. If the last unmovable file is NTFS metadata (`$MFT`, `$LogFile`, `$Extend\...`), Windows cannot move it while running; use an offline partition tool booted from USB for more room.
 
-## Planner in Rust (`planner/`)
+## Planner for the terminal (`ezmv-plan.exe`)
 
 `ezmv-plan.exe` is a small read-only program that shows the same plan as `ezmv.ps1 -PlanOnly`. It never changes the disk, and it cannot: it holds no code that does. Unlike the script it lists every problem at once instead of stopping at the first one.
 
-Download `ezmv-plan.exe` from the [releases page](https://github.com/devtint/ezmv/releases), or build it with `cargo build --release` in `planner/`. Then, in a terminal opened as administrator:
+Download `ezmv-plan.exe` from the [releases page](https://github.com/devtint/ezmv/releases), or build both programs with `cargo build --release --workspace` in `planner/`. Then, in a terminal opened as administrator:
 
 ```powershell
 .\ezmv-plan.exe --give-gb 10
@@ -198,8 +208,11 @@ powershell -ExecutionPolicy Bypass -File .\tests\Test-Resilience.ps1
 
 # the Rust planner; the second one runs as Administrator and compares its plan
 # with ezmv.ps1 -PlanOnly on a throw-away virtual disk
-cargo test --manifest-path planner\Cargo.toml
+cargo test --workspace --manifest-path planner\Cargo.toml
 powershell -ExecutionPolicy Bypass -File .\tests\Test-Planner.ps1
+
+# run as Administrator: presses the buttons of the window on a throw-away virtual disk
+powershell -ExecutionPolicy Bypass -File .\tests\Test-Window.ps1
 ```
 
 These tests also run on every push and pull request on GitHub's Windows runners (see the CI badge above). Releases are built from tags like `v0.9.1` and come with a SHA-256 checksum file.

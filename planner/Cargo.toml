@@ -14,4 +14,7 @@ serde_json = "1"
 
 [profile.release]
 strip = true
-lto = true
+lto = "thin"
+
+[workspace]
+members = ["gui"]

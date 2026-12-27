@@ -90,7 +90,11 @@ fn run(args: &Args) -> Result<bool, String> {
             out,
             "\nTo do it for real, back up your data and run as administrator:"
         );
-        line!(out, "  {}", ezmv_command(&snapshot, &options, plan.give_gb));
+        line!(
+            out,
+            "  {}",
+            plan::ezmv_command(&snapshot, &options, plan.give_gb)
+        );
     }
     match std::io::stdout().write_all(out.as_bytes()) {
         // the reader closed early, for example  | select -first 5
@@ -213,19 +217,4 @@ fn draw(blocks: &[Block]) -> String {
         text.push_str(&format!(" {} {} GB |", b.name, gb(b.size)));
     }
     text
-}
-
-/// The ezmv.ps1 command that carries out this plan.
-fn ezmv_command(snapshot: &Snapshot, options: &Options, give_gb: i64) -> String {
-    let mut command = format!(
-        "powershell -ExecutionPolicy Bypass -File .\\ezmv.ps1 -Target {} -GiveGB {give_gb}",
-        snapshot.layout.target_letter
-    );
-    if let Some(s) = snapshot.details.as_ref().and_then(|d| d.staging.as_ref()) {
-        command.push_str(&format!(" -StagingPath \"{}\"", s.path));
-    }
-    if options.no_recovery_partition {
-        command.push_str(" -NoRecoveryPartition");
-    }
-    command
 }

@@ -97,7 +97,7 @@ jobs:
         working-directory: planner
         shell: bash
         run: |
-          cargo fmt --check
+          cargo fmt --all --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
           cargo build --locked --release
@@ -111,3 +111,63 @@ jobs:
         with:
           name: ezmv-plan
           path: planner/target/release/ezmv-plan.exe
+
+  window:
+    name: ezmv window
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            planner/target
+          key: window-${{ hashFiles('planner/Cargo.lock') }}
+      - name: Lint, test and build
+        working-directory: planner
+        shell: bash
+        run: |
+          cargo clippy --locked --release -p ezmv-ui --all-targets -- -D warnings
+          cargo test --locked --release -p ezmv-ui
+          cargo build --locked --release -p ezmv-ui
+      - name: Move space on a virtual disk with the window
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Window.ps1 -WorkDir "$env:RUNNER_TEMP\ezmv-window-test"
+          exit $LASTEXITCODE
+      - name: Open the window
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Path shots | Out-Null
+          # an example disk, then the disk of this computer
+          foreach ($name in 'example', 'real') {
+            $start = @{ FilePath = 'planner\target\release\ezmv-ui.exe'; PassThru = $true }
+            if ($name -eq 'example') { $start.ArgumentList = 'planner\tests\laptop.json' }
+            $p = Start-Process @start
+            Start-Sleep -Seconds 20
+            $p.Refresh()
+            if ($p.HasExited) { throw "ezmv-ui stopped with exit code $($p.ExitCode)" }
+            if ($p.MainWindowTitle -ne 'ezmv') { throw "Unexpected window: '$($p.MainWindowTitle)'" }
+            $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+            $image.Save("$PWD\shots\$name.png")
+            Stop-Process -Id $p.Id
+          }
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ezmv-ui-screenshots
+          path: shots
+          if-no-files-found: ignore
+      - name: Upload ezmv-ui.exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: ezmv-ui
+          path: planner/target/release/ezmv-ui.exe

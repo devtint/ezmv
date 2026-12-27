@@ -321,7 +321,11 @@ fn resume_files() {
         &with(r#"{"Phase":10,"BitLockerSuspended":true}"#, admins),
         "clean up",
     );
-    assert_blocked(&with(r#"{"Phase":10}"#, "S-1-5-21-1-1001"), "tampered");
+    assert!(report(&with(r#"{"Phase":5}"#, admins)).unfinished);
+    assert!(!report(&with(r#"{"Phase":10}"#, admins)).unfinished);
+    let planted = with(r#"{"Phase":5}"#, "S-1-5-21-1-1001");
+    assert!(!report(&planted).unfinished);
+    assert_blocked(&planted, "tampered");
     assert_warned(&with("not json", admins), "cannot be read");
     plan(&with(r#"{"Phase":10}"#, admins));
 
