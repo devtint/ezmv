@@ -164,10 +164,10 @@ Deleted restore points cannot be brought back. If the last unmovable file is NTF
 
 `ezmv-plan.exe` is a small read-only program that shows the same plan as `ezmv.ps1 -PlanOnly`. It never changes the disk, and it cannot: it holds no code that does. Unlike the script it lists every problem at once instead of stopping at the first one.
 
+Download `ezmv-plan.exe` from the [releases page](https://github.com/devtint/ezmv/releases), or build it with `cargo build --release` in `planner/`. Then, in a terminal opened as administrator:
+
 ```powershell
-# in a terminal opened as administrator
-cd planner
-cargo run --release -- --give-gb 10
+.\ezmv-plan.exe --give-gb 10
 ```
 
 | Option | Meaning |
