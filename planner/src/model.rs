@@ -26,6 +26,10 @@ pub struct Layout {
     pub partitions: Vec<Partition>,
     pub used_letters: Vec<String>,
     pub resume_file: Option<ResumeFile>,
+    /// Owner (SID) of the folder ezmv.ps1 keeps its resume file in, if it exists.
+    pub resume_folder_owner: Option<String>,
+    /// Drives that hold Windows and its ProgramData folder.
+    pub system_letters: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,6 +96,9 @@ pub struct Details {
     pub unreadable_folders: usize,
     #[serde(default)]
     pub staging: Option<Staging>,
+    /// The planner was started from, or is stored on, the data drive.
+    #[serde(default)]
+    pub planner_on_donor: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

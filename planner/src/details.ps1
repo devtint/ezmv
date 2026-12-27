@@ -1,9 +1,11 @@
 # Read-only query 2: everything the safety checks need about the drives.
 # Runs through "powershell -Command", so it must not contain double quotes.
 # Input: environment variables EZMV_TARGET, EZMV_DONOR and EZMV_STAGING (one
-# letter each, EZMV_STAGING may be missing). Output: ASCII JSON.
+# letter each, EZMV_STAGING may be missing) and EZMV_PID (the planner itself,
+# which is not listed as a running program). Output: ASCII JSON.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$WarningPreference = 'SilentlyContinue'   # warnings go to stdout too
 function Out-Ascii($Object) {
     $json = ConvertTo-Json -InputObject $Object -Depth 6 -Compress
     [regex]::Replace($json, '[^\x00-\x7f]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
@@ -41,7 +43,7 @@ try {
 
     $pageFiles = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Name })
 
-    $programs = @(Get-Process | ForEach-Object {
+    $programs = @(Get-Process | Where-Object { [string]$_.Id -ne $env:EZMV_PID } | ForEach-Object {
         $path = $null
         try { $path = $_.Path } catch { }
         if ($path -and $path.ToUpper().StartsWith($donor.ToUpper() + ':\')) {

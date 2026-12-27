@@ -32,9 +32,10 @@ function Check([string]$Name, [bool]$Condition) {
     }
 }
 
-# The numbered steps and the result line, with single spaces.
+# The numbered steps and the result line, with single spaces and without the
+# separators in numbers, which depend on the regional format in ezmv.ps1.
 function Get-PlanLines($Output) {
-    return @($Output | ForEach-Object { ("$_" -replace '\s+', ' ').Trim() } | Where-Object { $_ -match '^(\d+\. |Result: )' })
+    return @($Output | ForEach-Object { ("$_" -replace '\s+', ' ' -replace '(?<=\d)[.,](?=\d)', '').Trim() } | Where-Object { $_ -match '^(\d+\. |Result: )' })
 }
 
 function Get-DiskText([int]$DiskNumber) {
@@ -97,6 +98,30 @@ try {
     Compare-Plan 'Temporary drive' @('-Target', $tL, '-GiveGB', '1') @('--target', $tL, '--give-gb', '1', '--save-snapshot', $snapshot)
     $staging = Join-Path $WorkDir 'staging folder'
     Compare-Plan 'Staging folder' @('-Target', $tL, '-GiveGB', '2', '-StagingPath', $staging) @('--target', $tL, '--give-gb', '2', '--staging-path', $staging)
+
+    # A stand-in for reagentc.exe that says Windows Recovery lives on the
+    # virtual disk, so the plan has to include a new recovery partition.
+    $rec = Get-Layout $diskNo | Where-Object { "$($_.GptType)" -eq $recoveryType }
+    $fakeDir = Join-Path $WorkDir 'fake'
+    New-Item -ItemType Directory -Path $fakeDir | Out-Null
+    $location = 'harddisk' + $diskNo + '\partition' + $rec.PartitionNumber + '\Recovery'
+    Add-Type -OutputType ConsoleApplication -OutputAssembly (Join-Path $fakeDir 'reagentc.exe') -TypeDefinition ('class P { static void Main() { System.Console.WriteLine(@"' + $location + '"); } }')
+    $oldPath = $env:PATH
+    $env:PATH = $fakeDir + ';' + $oldPath
+    try {
+        Compare-Plan 'New recovery partition' @('-Target', $tL, '-GiveGB', '1') @('--target', $tL, '--give-gb', '1')
+        $text = (& $Planner --target $tL) -join "`n"
+        Check 'the plan creates a recovery partition' ($text -like '*Create a hidden recovery partition*')
+        $max = 0
+        if ($text -match 'possible: 1 to (\d+) GB') { $max = [int]$Matches[1] }
+        Compare-Plan ('The most that is possible (' + $max + ' GB)') @('-Target', $tL, '-GiveGB', "$max") @('--target', $tL, '--give-gb', "$max")
+        $null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ezmv -PlanOnly -Yes -StatePath $statePath -Target $tL -GiveGB ($max + 1)
+        Check 'ezmv.ps1 refuses 1 GB more' ($LASTEXITCODE -eq 1)
+        $null = & $Planner --target $tL --give-gb ($max + 1)
+        Check 'the planner refuses 1 GB more' ($LASTEXITCODE -eq 1)
+    } finally {
+        $env:PATH = $oldPath
+    }
 
     Write-Host ''
     Write-Host 'Details' -ForegroundColor Cyan

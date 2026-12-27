@@ -181,6 +181,14 @@ fn check_resume_file(file: &ResumeFile, report: &mut Report) {
 pub fn make_plan(snapshot: &Snapshot, options: &Options) -> Report {
     let mut report = Report::default();
     let layout = &snapshot.layout;
+    if let Some(owner) = &layout.resume_folder_owner {
+        if !TRUSTED_OWNERS.contains(&owner.as_str()) {
+            report.block(format!(
+                "The folder ProgramData\\ezmv is owned by {owner}, not by Administrators. \
+                 ezmv.ps1 will not run until it is checked and removed."
+            ));
+        }
+    }
     if let Some(file) = &layout.resume_file {
         check_resume_file(file, &mut report);
         if report.blocked() {
@@ -226,6 +234,23 @@ pub fn make_plan(snapshot: &Snapshot, options: &Options) -> Report {
 fn run_checks(layout: &Layout, drives: &Drives, details: &Details, report: &mut Report) -> bool {
     let t = &drives.target.letter;
     let d = &drives.donor.letter;
+
+    if layout
+        .system_letters
+        .iter()
+        .any(|l| l.eq_ignore_ascii_case(d))
+    {
+        report.block(format!(
+            "{d}: holds Windows or its program data. ezmv would delete and recreate it, so it \
+             cannot be the data drive."
+        ));
+    }
+    if details.planner_on_donor {
+        report.warn(format!(
+            "You started this from {d}:, which will be deleted and recreated. Copy ezmv.ps1 to \
+             another drive and run it from there."
+        ));
+    }
 
     if layout.disk.largest_free_extent > 64 * MB {
         report.block(format!(

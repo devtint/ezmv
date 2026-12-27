@@ -29,12 +29,21 @@ pub fn collect(target: &str, staging: Option<&str>) -> Result<Snapshot, String> 
         }
     };
 
-    let mut vars = vec![("EZMV_TARGET", target), ("EZMV_DONOR", donor.as_str())];
+    let pid = std::process::id().to_string();
+    let mut vars = vec![
+        ("EZMV_PID", pid.as_str()),
+        ("EZMV_TARGET", target),
+        ("EZMV_DONOR", donor.as_str()),
+    ];
     if let Some(path) = staging {
         vars.push(("EZMV_STAGING", &path[..1]));
     }
     let mut details: Details = query(DETAILS_QUERY, &vars)?;
     (details.links, details.unreadable_folders) = find_links(Path::new(&format!(r"\\?\{donor}:\")));
+    details.planner_on_donor = [std::env::current_exe(), std::env::current_dir()]
+        .iter()
+        .flatten()
+        .any(|path| is_on_drive(&path.to_string_lossy(), &donor));
     details.staging = staging.map(|path| Staging {
         path: path.into(),
         through_link: through_link(Path::new(path)),
@@ -44,6 +53,13 @@ pub fn collect(target: &str, staging: Option<&str>) -> Result<Snapshot, String> 
         layout,
         details: Some(details),
     })
+}
+
+/// Whether a path like `D:\x` or `\\?\D:\x` is on the drive.
+fn is_on_drive(path: &str, letter: &str) -> bool {
+    let path = path.strip_prefix(r"\\?\").unwrap_or(path);
+    path.get(..2)
+        .is_some_and(|p| p.eq_ignore_ascii_case(&format!("{letter}:")))
 }
 
 fn query<T: DeserializeOwned>(script: &str, vars: &[(&str, &str)]) -> Result<T, String> {
@@ -213,6 +229,14 @@ mod tests {
         ] {
             assert!(normalize_staging(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn drives_of_paths() {
+        assert!(is_on_drive(r"d:\ezmv", "D"));
+        assert!(is_on_drive(r"\\?\D:\ezmv", "D"));
+        assert!(!is_on_drive(r"C:\D:", "D"));
+        assert!(!is_on_drive(r"\\server\d", "D"));
     }
 
     #[test]

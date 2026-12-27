@@ -184,6 +184,19 @@ fn layouts_that_are_refused() {
 }
 
 #[test]
+fn the_windows_drive_is_never_the_data_drive() {
+    let mut s = laptop();
+    s.layout.target_letter = "E".into();
+    s.layout.partitions[2].letter = "E".into();
+    s.layout.partitions[4].letter = "C".into();
+    assert_blocked(&s, "C: holds Windows");
+
+    let mut s = laptop();
+    s.layout.system_letters = vec!["C".into(), "d".into()];
+    assert_blocked(&s, "D: holds Windows or its program data");
+}
+
+#[test]
 fn drive_states_that_are_refused() {
     let mut s = laptop();
     details(&mut s).donor_volume.file_system = "exFAT".into();
@@ -273,12 +286,14 @@ fn warnings_do_not_stop_the_plan() {
     let mut s = laptop();
     let d = details(&mut s);
     d.on_battery = true;
+    d.planner_on_donor = true;
     d.links = (0..12).map(|i| format!("link{i}")).collect();
     d.programs = vec![Program {
         name: "game".into(),
         path: r"D:\game.exe".into(),
     }];
     d.donor_bit_locker.as_mut().unwrap().status = "FullyEncrypted".into();
+    assert_warned(&s, "You started this from D:");
     assert_warned(&s, "battery");
     assert_warned(&s, "... and 2 more");
     assert_warned(&s, r"game  (D:\game.exe)");
@@ -309,6 +324,12 @@ fn resume_files() {
     assert_blocked(&with(r#"{"Phase":10}"#, "S-1-5-21-1-1001"), "tampered");
     assert_warned(&with("not json", admins), "cannot be read");
     plan(&with(r#"{"Phase":10}"#, admins));
+
+    let mut s = laptop();
+    s.layout.resume_folder_owner = Some(admins.into());
+    plan(&s);
+    s.layout.resume_folder_owner = Some("S-1-5-21-1-1001".into());
+    assert_blocked(&s, "not by Administrators");
 }
 
 #[test]

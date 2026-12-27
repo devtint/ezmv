@@ -3,6 +3,7 @@
 # Input: environment variable EZMV_TARGET (one letter). Output: ASCII JSON.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$WarningPreference = 'SilentlyContinue'   # warnings go to stdout too
 function Out-Ascii($Object) {
     $json = ConvertTo-Json -InputObject $Object -Depth 6 -Compress
     [regex]::Replace($json, '[^\x00-\x7f]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
@@ -17,7 +18,12 @@ try {
 
     # an unfinished ezmv run
     $state = $null
-    $statePath = Join-Path $env:ProgramData 'ezmv\state.json'
+    $stateFolder = Join-Path $env:ProgramData 'ezmv'
+    $statePath = Join-Path $stateFolder 'state.json'
+    $folderOwner = $null
+    if (Test-Path -LiteralPath $stateFolder) {
+        $folderOwner = [string](Get-Acl -LiteralPath $stateFolder).GetOwner([Security.Principal.SecurityIdentifier]).Value
+    }
     if (Test-Path -LiteralPath $statePath) {
         $owner = (Get-Acl -LiteralPath $statePath).GetOwner([Security.Principal.SecurityIdentifier]).Value
         $state = @{
@@ -54,6 +60,8 @@ try {
         Partitions   = $partitions
         UsedLetters  = $letters
         ResumeFile   = $state
+        ResumeFolderOwner = $folderOwner
+        SystemLetters     = @($env:SystemDrive.Substring(0, 1), $env:ProgramData.Substring(0, 1))
     }
 } catch {
     Out-Ascii @{ Error = [string]$_.Exception.Message }

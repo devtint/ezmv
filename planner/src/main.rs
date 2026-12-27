@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+use std::io::{ErrorKind, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -6,6 +8,13 @@ use clap::Parser;
 use ezmv_plan::collect;
 use ezmv_plan::model::Snapshot;
 use ezmv_plan::plan::{self, gb, Block, Finding, Options, Report};
+
+/// Adds a line to a string (which cannot fail).
+macro_rules! line {
+    ($out:expr, $($arg:tt)*) => {
+        let _ = writeln!($out, $($arg)*);
+    };
+}
 
 /// Shows what ezmv would do to give free space from the data drive to the
 /// drive on its left. Never changes the disk.
@@ -64,18 +73,29 @@ fn run(args: &Args) -> Result<bool, String> {
     let snapshot = load(args)?;
     if let Some(path) = &args.save_snapshot {
         let json = serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?;
-        std::fs::write(path, json).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::File::create_new(path)
+            .and_then(|mut f| f.write_all(json.as_bytes()))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
     }
     let options = Options {
         give_gb: args.give_gb,
         no_recovery_partition: args.no_recovery_partition,
     };
     let report = plan::make_plan(&snapshot, &options);
-    print_layout(&snapshot);
-    print_report(&report);
+    let mut out = String::new();
+    write_layout(&mut out, &snapshot);
+    write_report(&mut out, &report);
     if let Some(plan) = &report.plan {
-        println!("\nTo do it for real, back up your data and run as administrator:");
-        println!("  {}", ezmv_command(&snapshot, &options, plan.give_gb));
+        line!(
+            out,
+            "\nTo do it for real, back up your data and run as administrator:"
+        );
+        line!(out, "  {}", ezmv_command(&snapshot, &options, plan.give_gb));
+    }
+    match std::io::stdout().write_all(out.as_bytes()) {
+        // the reader closed early, for example  | select -first 5
+        Err(e) if e.kind() != ErrorKind::BrokenPipe => return Err(e.to_string()),
+        _ => {}
     }
     Ok(report.plan.is_some())
 }
@@ -101,20 +121,33 @@ fn load(args: &Args) -> Result<Snapshot, String> {
     collect::collect(&target, staging.as_deref())
 }
 
-fn print_layout(snapshot: &Snapshot) {
+fn write_layout(out: &mut String, snapshot: &Snapshot) {
     let layout = &snapshot.layout;
     let disk = &layout.disk;
-    println!(
+    line!(
+        out,
         "ezmv-plan {}: read-only, nothing is changed\n",
         env!("CARGO_PKG_VERSION")
     );
-    println!("Disk {} ({}, {} GB)", disk.number, disk.name, gb(disk.size));
-    println!(
+    line!(
+        out,
+        "Disk {} ({}, {} GB)",
+        disk.number,
+        disk.name,
+        gb(disk.size)
+    );
+    line!(
+        out,
         "  {:>2}  {:<6}  {:<10}  {:>10}  {:>10}",
-        "#", "Letter", "Type", "Size GB", "Offset GB"
+        "#",
+        "Letter",
+        "Type",
+        "Size GB",
+        "Offset GB"
     );
     for p in &layout.partitions {
-        println!(
+        line!(
+            out,
             "  {:>2}  {:<6}  {:<10}  {:>10}  {:>10}",
             p.number,
             p.letter,
@@ -125,8 +158,9 @@ fn print_layout(snapshot: &Snapshot) {
     }
     if let (Ok(drives), Some(details)) = (plan::find_drives(layout), &snapshot.details) {
         let v = &details.donor_volume;
-        println!("\nTarget drive:  {}:", drives.target.letter);
-        println!(
+        line!(out, "\nTarget drive:  {}:", drives.target.letter);
+        line!(
+            out,
             "Data drive:    {}:  \"{}\"  {} GB, {} GB used",
             drives.donor.letter,
             v.label,
@@ -136,32 +170,40 @@ fn print_layout(snapshot: &Snapshot) {
     }
 }
 
-fn print_report(report: &Report) {
-    println!("\nSafety checks");
+fn write_report(out: &mut String, report: &Report) {
+    line!(out, "\nSafety checks");
     for finding in &report.findings {
         let (mark, text) = match finding {
             Finding::Ok(t) => ("  ", t),
             Finding::Warning(t) => ("! ", t),
             Finding::Blocker(t) => ("X ", t),
         };
-        println!("  {mark}{}", text.replace('\n', "\n    "));
+        line!(out, "  {mark}{}", text.replace('\n', "\n    "));
     }
     let Some(plan) = &report.plan else {
-        println!("\nNo plan: fix the lines marked X first.");
+        line!(out, "\nNo plan: fix the lines marked X first.");
         return;
     };
-    println!(
+    line!(
+        out,
         "\nPlan: give {} GB (possible: 1 to {} GB)",
-        plan.give_gb, plan.max_give_gb
+        plan.give_gb,
+        plan.max_give_gb
     );
     for (i, step) in plan.steps.iter().enumerate() {
-        println!("  {:>2}. {step}", i + 1);
+        line!(out, "  {:>2}. {step}", i + 1);
     }
-    println!("\n  Before:  {}", draw(&plan.before));
-    println!("  After:   {}", draw(&plan.after));
-    println!("\n  Result:  {}", plan.result);
-    println!("\n  Lost in the process: restore points and shadow copies on the data drive, its");
-    println!("  recycle bin, folder links on it, and its BitLocker encryption.");
+    line!(out, "\n  Before:  {}", draw(&plan.before));
+    line!(out, "  After:   {}", draw(&plan.after));
+    line!(out, "\n  Result:  {}", plan.result);
+    line!(
+        out,
+        "\n  Lost in the process: restore points and shadow copies on the data drive, its"
+    );
+    line!(
+        out,
+        "  recycle bin, folder links on it, and its BitLocker encryption."
+    );
 }
 
 /// `| C: 200.00 GB | Recovery 0.78 GB | D: 275.00 GB |`

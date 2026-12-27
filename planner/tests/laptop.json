@@ -11,7 +11,9 @@
       { "Number": 6, "Letter": "", "Type": "Recovery", "GptType": "{de94bba4-06d1-4d40-a16a-bfd50179d6ac}", "Offset": 510988910592, "Size": 1119879168 }
     ],
     "UsedLetters": ["C", "D", "C", "D"],
-    "ResumeFile": null
+    "ResumeFile": null,
+    "ResumeFolderOwner": null,
+    "SystemLetters": ["C", "C"]
   },
   "Details": {
     "DonorVolume": { "FileSystem": "NTFS", "Label": "Data", "Size": 295279001600, "Free": 209379655680 },
