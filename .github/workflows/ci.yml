@@ -61,21 +61,27 @@ jobs:
           if-no-files-found: ignore
 
   test-resilience:
-    name: Crash, rollback and tamper tests (fake BitLocker and WinRE)
+    name: Crash, rollback and tamper tests (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
+    # Every part of the test must be listed here once. Grouped so that the
+    # jobs take about the same time.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['A,B,B2', 'C,E', 'D']
     steps:
       - uses: actions/checkout@v7
       - name: Run tests\Test-Resilience.ps1
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Resilience.ps1 -WorkDir "C:\ezmv-resilience-test" -KeepDisk
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Resilience.ps1 -WorkDir "C:\ezmv-resilience-test" -KeepDisk -Part "${{ matrix.part }}"
           exit $LASTEXITCODE
       - name: Upload ezmv logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ezmv-resilience-logs
+          name: ezmv-resilience-logs-${{ strategy.job-index }}
           path: C:/ezmv-resilience-test/state/logs
           if-no-files-found: ignore
 
