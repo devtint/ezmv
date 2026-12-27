@@ -5,7 +5,7 @@ use clap::Parser;
 
 use ezmv_plan::collect;
 use ezmv_plan::model::Snapshot;
-use ezmv_plan::plan::{self, gb, Finding, Options, Report};
+use ezmv_plan::plan::{self, gb, Block, Finding, Options, Report};
 
 /// Shows what ezmv would do to give free space from the data drive to the
 /// drive on its left. Never changes the disk.
@@ -157,9 +157,20 @@ fn print_report(report: &Report) {
     for (i, step) in plan.steps.iter().enumerate() {
         println!("  {:>2}. {step}", i + 1);
     }
+    println!("\n  Before:  {}", draw(&plan.before));
+    println!("  After:   {}", draw(&plan.after));
     println!("\n  Result:  {}", plan.result);
     println!("\n  Lost in the process: restore points and shadow copies on the data drive, its");
     println!("  recycle bin, folder links on it, and its BitLocker encryption.");
+}
+
+/// `| C: 200.00 GB | Recovery 0.78 GB | D: 275.00 GB |`
+fn draw(blocks: &[Block]) -> String {
+    let mut text = String::from("|");
+    for b in blocks {
+        text.push_str(&format!(" {} {} GB |", b.name, gb(b.size)));
+    }
+    text
 }
 
 /// The ezmv.ps1 command that carries out this plan.

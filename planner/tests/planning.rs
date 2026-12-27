@@ -1,5 +1,5 @@
 use ezmv_plan::model::*;
-use ezmv_plan::plan::{gb, make_plan, Finding, Options, Plan, Report};
+use ezmv_plan::plan::{gb, make_plan, Block, Finding, Options, Plan, Report};
 
 /// C: 200 GB | recovery 800 MB (in use) | D: 275 GB, 80 GB used | recovery
 fn laptop() -> Snapshot {
@@ -72,6 +72,14 @@ fn sizes_of_the_usual_laptop() {
     assert_eq!(p.recovery_size, Some(GB));
     assert_eq!(p.donor_final, (275 * 1024 + 800 - 10 * 1024 - 1024) * MB);
     assert_eq!(p.temp_letter.as_deref(), Some("T"));
+    let sizes = |blocks: &[Block]| blocks.iter().map(|b| b.size).collect::<Vec<_>>();
+    assert_eq!(sizes(&p.before), [200 * GB, 800 * MB, 275 * GB]);
+    assert_eq!(sizes(&p.after), [210 * GB, GB, p.donor_final]);
+    // nothing is lost or invented
+    assert_eq!(
+        sizes(&p.before).iter().sum::<i64>(),
+        sizes(&p.after).iter().sum::<i64>()
+    );
     assert_eq!(
         p.steps,
         [

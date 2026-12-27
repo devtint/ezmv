@@ -36,6 +36,16 @@ pub struct Plan {
     pub temp_letter: Option<String>,
     pub steps: Vec<String>,
     pub result: String,
+    /// The target, what is in between, and the data drive.
+    pub before: Vec<Block>,
+    pub after: Vec<Block>,
+}
+
+/// One partition in the before and after view.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub name: String,
+    pub size: i64,
 }
 
 #[derive(Debug, Default)]
@@ -509,6 +519,18 @@ fn size_plan(
     steps.push(format!("Delete {copy_name}"));
     steps.push(format!("Grow {d}: to about {} GB", gb(donor_final)));
 
+    let block = |name: &str, size| Block {
+        name: name.into(),
+        size,
+    };
+    let (t_name, d_name) = (format!("{t}:"), format!("{d}:"));
+    let mut before = vec![block(&t_name, target.size)];
+    before.extend(between.iter().map(|p| block("Recovery", p.size)));
+    before.push(block(&d_name, donor.size));
+    let mut after = vec![block(&t_name, target_new)];
+    after.extend(recovery_size.map(|size| block("Recovery", size)));
+    after.push(block(&d_name, donor_final));
+
     Some(Plan {
         give_gb,
         max_give_gb,
@@ -523,6 +545,8 @@ fn size_plan(
             gb(target_new),
             gb(donor_final)
         ),
+        before,
+        after,
     })
 }
 
