@@ -160,6 +160,27 @@ Options: `-Drive C` to skip the drive question, `-Restore` to only turn the save
 
 Deleted restore points cannot be brought back. If the last unmovable file is NTFS metadata (`$MFT`, `$LogFile`, `$Extend\...`), Windows cannot move it while running; use an offline partition tool booted from USB for more room.
 
+## Planner in Rust (`planner/`)
+
+`ezmv-plan.exe` is a small read-only program that shows the same plan as `ezmv.ps1 -PlanOnly`. It never changes the disk, and it cannot: it holds no code that does. Unlike the script it lists every problem at once instead of stopping at the first one.
+
+```powershell
+# in a terminal opened as administrator
+cd planner
+cargo run --release -- --give-gb 10
+```
+
+| Option | Meaning |
+|---|---|
+| `--target E` | Grow drive `E:` instead of the Windows drive |
+| `--give-gb 10` | Amount to move |
+| `--staging-path E:\ezmv-staging` | Plan with the temporary copy on another NTFS drive |
+| `--no-recovery-partition` | Plan without a new recovery partition |
+| `--save-snapshot file.json` | Save what was detected (contains folder and program names) |
+| `--from-snapshot file.json` | Plan from a saved file; also works without Windows |
+
+Exit code: 0 = a plan is possible, 1 = something blocks it, 2 = error. It reads the disk through the Windows PowerShell that is built into Windows. The real work is still done by `ezmv.ps1`; `-FromFreeSpace` and `-FixRecovery` are only in the script.
+
 ## Tests
 
 ```powershell
@@ -174,9 +195,14 @@ powershell -ExecutionPolicy Bypass -File .\tests\Test-OnVirtualDisk.ps1
 # and Windows Recovery), checks resume and roll-back clean up after it, and that
 # a resume file planted by a normal user is refused
 powershell -ExecutionPolicy Bypass -File .\tests\Test-Resilience.ps1
+
+# the Rust planner; the second one runs as Administrator and compares its plan
+# with ezmv.ps1 -PlanOnly on a throw-away virtual disk
+cargo test --manifest-path planner\Cargo.toml
+powershell -ExecutionPolicy Bypass -File .\tests\Test-Planner.ps1
 ```
 
-Both tests also run on every push and pull request on GitHub's Windows runners (see the CI badge above). Releases are built from tags like `v0.9.1` and come with a SHA-256 checksum file.
+These tests also run on every push and pull request on GitHub's Windows runners (see the CI badge above). Releases are built from tags like `v0.9.1` and come with a SHA-256 checksum file.
 
 The virtual-disk test never selects your real disks: it creates a `.vhd` file in your temp folder, points ezmv at it with `-Target`, compares the SHA-256 of every file afterwards, then removes the virtual disk.
 

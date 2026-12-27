@@ -1,0 +1,29 @@
+{
+  "Layout": {
+    "Disk": { "Number": 0, "Name": "Example NVMe", "Size": 512110190592, "PartitionStyle": "GPT", "LargestFreeExtent": 1048576 },
+    "TargetLetter": "C",
+    "Partitions": [
+      { "Number": 1, "Letter": "", "Type": "System", "GptType": "{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}", "Offset": 1048576, "Size": 104857600 },
+      { "Number": 2, "Letter": "", "Type": "Reserved", "GptType": "{e3c9e316-0b5c-4db8-817d-f92df00215ae}", "Offset": 105906176, "Size": 16777216 },
+      { "Number": 3, "Letter": "C", "Type": "Basic", "GptType": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}", "Offset": 122683392, "Size": 214748364800 },
+      { "Number": 4, "Letter": "", "Type": "Recovery", "GptType": "{de94bba4-06d1-4d40-a16a-bfd50179d6ac}", "Offset": 214871048192, "Size": 838860800 },
+      { "Number": 5, "Letter": "D", "Type": "Basic", "GptType": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}", "Offset": 215709908992, "Size": 295279001600 },
+      { "Number": 6, "Letter": "", "Type": "Recovery", "GptType": "{de94bba4-06d1-4d40-a16a-bfd50179d6ac}", "Offset": 510988910592, "Size": 1119879168 }
+    ],
+    "UsedLetters": ["C", "D", "C", "D"],
+    "ResumeFile": null
+  },
+  "Details": {
+    "DonorVolume": { "FileSystem": "NTFS", "Label": "Data", "Size": 295279001600, "Free": 209379655680 },
+    "DonorDirty": false,
+    "DonorSizeMin": 96636764160,
+    "DonorSizeError": "",
+    "PageFiles": ["C:\\pagefile.sys"],
+    "Programs": [],
+    "OnBattery": false,
+    "TargetBitLocker": { "Protection": "On", "Status": "FullyEncrypted", "Lock": "Unlocked" },
+    "DonorBitLocker": { "Protection": "Off", "Status": "FullyDecrypted", "Lock": "Unlocked" },
+    "WinRe": { "Disk": 0, "Partition": 4 },
+    "StagingVolume": null
+  }
+}
